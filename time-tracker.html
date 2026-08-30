@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Weekly Time Tracker</title>
+<style>
+  :root {
+    --bg: #f5f3ee;
+    --card-bg: #ffffff;
+    --card-border: #ececec;
+    --line: #3a5c96;
+    --line-fill: rgba(58, 92, 150, 0.12);
+    --grid: #eef0f2;
+    --axis-text: #9aa0a6;
+    --label-text: #52585f;
+    --text-dark: #26292d;
+    --text-muted: #8b9098;
+    --danger: #c1554a;
+    --radius: 18px;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    padding: 32px 16px;
+    background: var(--bg);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: var(--text-dark);
+    display: flex;
+    justify-content: center;
+  }
+
+  .page {
+    width: 100%;
+    max-width: 620px;
+  }
+
+  h1 {
+    font-size: 20px;
+    font-weight: 700;
+    margin: 0 0 4px;
+  }
+
+  .subtitle {
+    color: var(--text-muted);
+    font-size: 14px;
+    margin: 0 0 24px;
+  }
+
+  .card {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius);
+    padding: 24px;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.02);
+    margin-bottom: 20px;
+  }
+
+  .card-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 18px;
+  }
+
+  .dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--line);
+    flex-shrink: 0;
+  }
+
+  .card-label span {
+    font-family: "SF Mono", "Courier New", monospace;
+    font-size: 12px;
+    letter-spacing: 1px;
+    font-weight: 700;
+    color: var(--label-text);
+    text-transform: uppercase;
+  }
+
+  .chart-wrap {
+    width: 100%;
+    overflow-x: auto;
+  }
+
+  svg { display: block; }
+
+  .empty-state {
+    padding: 48px 12px;
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 14px;
+  }
+
+  .form-row {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .field {
+    flex: 1;
+    min-width: 120px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .field label {
+    font-size: 12px;
+    color: var(--text-muted);
+    font-weight: 600;
+  }
+
+  input[type="date"], input[type="number"] {
+    border: 1px solid #e2e4e8;
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 14px;
+    font-family: inherit;
+    color: var(--text-dark);
+    background: #fbfbfa;
+  }
+
+  input:focus {
+    outline: none;
+    border-color: var(--line);
+  }
+
+  button.add-btn {
+    border: none;
+    background: var(--line);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+    padding: 10px 18px;
+    border-radius: 10px;
+    cursor: pointer;
+    align-self: flex-end;
+  }
+
+  button.add-btn:hover { background: #32517f; }
+
+  .entries {
+    margin-top: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 220px;
+    overflow-y: auto;
+  }
+
+  .entry-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: #fafafa;
+    font-size: 13px;
+  }
+
+  .entry-row .entry-date {
+    color: var(--text-dark);
+    font-weight: 600;
+  }
+
+  .entry-row .entry-hours {
+    color: var(--line);
+    font-weight: 700;
+    margin-left: auto;
+    margin-right: 14px;
+  }
+
+  .entry-row button {
+    border: none;
+    background: transparent;
+    color: var(--danger);
+    cursor: pointer;
+    font-size: 13px;
+    padding: 4px 6px;
+  }
+
+  .entry-row button:hover { text-decoration: underline; }
+
+  .totals {
+    display: flex;
+    gap: 18px;
+    margin-top: 4px;
+    margin-bottom: 4px;
+  }
+
+  .totals .stat {
+    flex: 1;
+  }
+
+  .totals .stat .num {
+    font-size: 22px;
+    font-weight: 700;
+  }
+
+  .totals .stat .lbl {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+
+  .storage-note {
+    font-size: 12px;
+    color: var(--text-muted);
+    text-align: center;
+    margin-top: 8px;
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>Weekly Time Tracker</h1>
+  <p class="subtitle">Log hours each week and watch the trend.</p>
+
+  <div class="card">
+    <div class="card-label"><span class="dot"></span><span>Hours Tracked</span></div>
+    <div class="chart-wrap" id="chartWrap">
+      <div class="empty-state" id="emptyState">No entries yet. Add your first week below.</div>
+    </div>
+    <div class="totals" id="totals" style="display:none;">
+      <div class="stat">
+        <div class="num" id="totalHours">0</div>
+        <div class="lbl">Total hours</div>
+      </div>
+      <div class="stat">
+        <div class="num" id="avgHours">0</div>
+        <div class="lbl">Avg / week</div>
+      </div>
+      <div class="stat">
+        <div class="num" id="lastHours">0</div>
+        <div class="lbl">Most recent</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-label"><span class="dot"></span><span>Add This Week</span></div>
+    <div class="form-row">
+      <div class="field">
+        <label for="weekDate">Week of</label>
+        <input type="date" id="weekDate">
+      </div>
+      <div class="field">
+        <label for="hours">Hours</label>
+        <input type="number" id="hours" min="0" step="0.25" placeholder="0">
+      </div>
+      <button class="add-btn" id="addBtn">Add entry</button>
+    </div>
+    <div class="entries" id="entriesList"></div>
+  </div>
+
+  <div class="storage-note" id="storageNote"></div>
+</div>
+
+<script>
+(function () {
+  const STORAGE_KEY = 'weekly-time-entries';
+  let entries = [];
+  let storageMode = 'memory'; // 'widget' | 'local' | 'memory'
+
+  const weekDateInput = document.getElementById('weekDate');
+  const hoursInput = document.getElementById('hours');
+  const addBtn = document.getElementById('addBtn');
+  const entriesList = document.getElementById('entriesList');
+  const chartWrap = document.getElementById('chartWrap');
+  const emptyState = document.getElementById('emptyState');
+  const totalsEl = document.getElementById('totals');
+  const storageNote = document.getElementById('storageNote');
+
+  // Default the date field to today
+  weekDateInput.value = new Date().toISOString().slice(0, 10);
+
+  async function loadEntries() {
+    // Try the widget persistent storage API first (works inside Claude)
+    if (typeof window.storage !== 'undefined' && window.storage && typeof window.storage.get === 'function') {
+      try {
+        const result = await window.storage.get(STORAGE_KEY, false);
+        storageMode = 'widget';
+        if (result && result.value) {
+          entries = JSON.parse(result.value);
+        }
+        return;
+      } catch (e) {
+        // key not found yet, or storage errored - fall through
+        storageMode = 'widget';
+        entries = [];
+        return;
+      }
+    }
+    // Fall back to localStorage for standalone use in a regular browser
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      storageMode = 'local';
+      entries = raw ? JSON.parse(raw) : [];
+    } catch (e) {
+      storageMode = 'memory';
+      entries = [];
+    }
+  }
+
+  async function saveEntries() {
+    if (storageMode === 'widget') {
+      try {
+        await window.storage.set(STORAGE_KEY, JSON.stringify(entries), false);
+        return;
+      } catch (e) {
+        console.error('Widget storage failed', e);
+      }
+    } else if (storageMode === 'local') {
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+        return;
+      } catch (e) {
+        console.error('localStorage failed', e);
+      }
+    }
+    // memory mode: nothing to persist, data lives only for this page load
+  }
+
+  function formatDateLabel(dateStr) {
+    const d = new Date(dateStr + 'T00:00:00');
+    return (d.getMonth() + 1) + '/' + d.getDate();
+  }
+
+  function sortedEntries() {
+    return [...entries].sort((a, b) => a.date.localeCompare(b.date));
+  }
+
+  function renderTotals(list) {
+    if (list.length === 0) {
+      totalsEl.style.display = 'none';
+      return;
+    }
+    totalsEl.style.display = 'flex';
+    const total = list.reduce((sum, e) => sum + e.hours, 0);
+    const avg = total / list.length;
+    const last = list[list.length - 1].hours;
+    document.getElementById('totalHours').textContent = total.toFixed(1).replace(/\.0$/, '');
+    document.getElementById('avgHours').textContent = avg.toFixed(1).replace(/\.0$/, '');
+    document.getElementById('lastHours').textContent = last.toFixed(1).replace(/\.0$/, '');
+  }
+
+  function renderChart() {
+    const list = sortedEntries();
+    renderTotals(list);
+
+    if (list.length === 0) {
+      chartWrap.innerHTML = '';
+      chartWrap.appendChild(emptyState);
+      return;
+    }
+
+    const width = Math.max(560, list.length * 70);
+    const height = 300;
+    const paddingLeft = 36;
+    const paddingRight = 16;
+    const paddingTop = 16;
+    const paddingBottom = 34;
+
+    const plotW = width - paddingLeft - paddingRight;
+    const plotH = height - paddingTop - paddingBottom;
+
+    const maxVal = Math.max(5, Math.ceil(Math.max(...list.map(e => e.hours)) * 1.15));
+    const stepCount = 5;
+    const yTicks = [];
+    for (let i = 0; i <= stepCount; i++) {
+      yTicks.push(Math.round((maxVal / stepCount) * i));
+    }
+
+    function xFor(i) {
+      if (list.length === 1) return paddingLeft + plotW / 2;
+      return paddingLeft + (plotW * i) / (list.length - 1);
+    }
+    function yFor(val) {
+      return paddingTop + plotH - (val / maxVal) * plotH;
+    }
+
+    let gridLines = '';
+    let yLabels = '';
+    yTicks.forEach(t => {
+      const y = yFor(t);
+      gridLines += `<line x1="${paddingLeft}" y1="${y}" x2="${width - paddingRight}" y2="${y}" stroke="var(--grid)" stroke-width="1" />`;
+      yLabels += `<text x="${paddingLeft - 10}" y="${y + 4}" text-anchor="end" font-size="12" fill="var(--axis-text)">${t}</text>`;
+    });
+
+    let xLabels = '';
+    list.forEach((e, i) => {
+      xLabels += `<text x="${xFor(i)}" y="${height - paddingBottom + 22}" text-anchor="middle" font-size="12" fill="var(--axis-text)">${formatDateLabel(e.date)}</text>`;
+    });
+
+    let linePath = '';
+    let areaPath = '';
+    list.forEach((e, i) => {
+      const x = xFor(i);
+      const y = yFor(e.hours);
+      linePath += (i === 0 ? 'M' : 'L') + x + ',' + y + ' ';
+    });
+    areaPath = linePath + `L${xFor(list.length - 1)},${paddingTop + plotH} L${xFor(0)},${paddingTop + plotH} Z`;
+
+    let dots = '';
+    list.forEach((e, i) => {
+      const x = xFor(i);
+      const y = yFor(e.hours);
+      dots += `<circle cx="${x}" cy="${y}" r="5" fill="#fff" stroke="var(--line)" stroke-width="2.5" />`;
+    });
+
+    const svg = `
+      <svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">
+        ${gridLines}
+        <path d="${areaPath}" fill="var(--line-fill)" stroke="none" />
+        <path d="${linePath.trim()}" fill="none" stroke="var(--line)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+        ${dots}
+        ${yLabels}
+        ${xLabels}
+      </svg>
+    `;
+
+    chartWrap.innerHTML = svg;
+  }
+
+  function renderEntriesList() {
+    const list = sortedEntries().slice().reverse();
+    if (list.length === 0) {
+      entriesList.innerHTML = '';
+      return;
+    }
+    entriesList.innerHTML = list.map(e => `
+      <div class="entry-row" data-id="${e.id}">
+        <span class="entry-date">Week of ${formatDateLabel(e.date)}</span>
+        <span class="entry-hours">${e.hours}h</span>
+        <button data-id="${e.id}" class="delete-btn">Remove</button>
+      </div>
+    `).join('');
+
+    entriesList.querySelectorAll('.delete-btn').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const id = btn.getAttribute('data-id');
+        entries = entries.filter(e => e.id !== id);
+        await saveEntries();
+        renderAll();
+      });
+    });
+  }
+
+  function renderAll() {
+    renderChart();
+    renderEntriesList();
+  }
+
+  addBtn.addEventListener('click', async () => {
+    const date = weekDateInput.value;
+    const hours = parseFloat(hoursInput.value);
+
+    if (!date) {
+      weekDateInput.focus();
+      return;
+    }
+    if (isNaN(hours) || hours < 0) {
+      hoursInput.focus();
+      return;
+    }
+
+    // If an entry already exists for that date, update it instead of duplicating
+    const existing = entries.find(e => e.date === date);
+    if (existing) {
+      existing.hours = hours;
+    } else {
+      entries.push({ id: Date.now().toString(36), date, hours });
+    }
+
+    await saveEntries();
+    hoursInput.value = '';
+    renderAll();
+  });
+
+  hoursInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') addBtn.click();
+  });
+
+  (async function init() {
+    await loadEntries();
+    renderAll();
+    if (storageMode === 'memory') {
+      storageNote.textContent = 'Storage unavailable in this view — entries will reset on reload.';
+    }
+  })();
+})();
+</script>
+</body>
+</html>
